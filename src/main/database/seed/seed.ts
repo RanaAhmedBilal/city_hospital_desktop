@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { PrismaClient } from '../client/index.js';
 import { RoleType, ROLE_PERMISSIONS } from '../../../shared/constants/roles';
+import { HOSPITAL_LOGO_DATA_URI } from '../../../shared/constants/hospitalLogo';
 
 const prisma = new PrismaClient();
 
@@ -10,11 +11,15 @@ async function main() {
   // 1. Hospital Settings
   await prisma.hospitalSetting.upsert({
     where: { id: 'default_config' },
-    update: {},
+    update: {
+      hospitalName: 'City General & Maternity Hospital',
+      tagline: 'Excellence in Health Care',
+      logoBase64: HOSPITAL_LOGO_DATA_URI,
+    },
     create: {
       id: 'default_config',
-      hospitalName: 'City Hospital',
-      tagline: 'Center for Medical Excellence & Compassionate Care',
+      hospitalName: 'City General & Maternity Hospital',
+      tagline: 'Excellence in Health Care',
       address: 'Tehsil Wala Gala, Near Hamid Super Store, Nowshera Virkan',
       city: 'Gujranwala',
       phone: '+92 320 8474744',
@@ -22,6 +27,7 @@ async function main() {
       website: 'www.cityhospital.org',
       taxNumber: 'TX-984210-CH',
       currencySymbol: 'Rs.',
+      logoBase64: HOSPITAL_LOGO_DATA_URI,
       prescriptionDisclaimer:
         'This prescription is valid for 7 days from the date of issue. Not valid for medico-legal purposes without the official hospital seal. Keep all medicines out of reach of children.',
       invoiceDisclaimer:

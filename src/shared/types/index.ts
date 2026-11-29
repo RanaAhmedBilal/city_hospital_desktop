@@ -414,3 +414,24 @@ export interface DailyCollectionSummary {
   invoiceCount: number;
   paidCount: number;
 }
+
+export { ErrorCode, type IpcResponse, type ApiResponse } from '../errors/errorCodes';
+export { AppError, ValidationError, AuthenticationError, ForbiddenError, NotFoundError, ConflictError, BusinessRuleError, DatabaseError, InternalServerError } from '../errors/AppError';
+
+export interface LicenseStatusDto {
+  isLicensed: boolean;
+  machineId: string;
+  clientName?: string;
+  tier?: string;
+  issuedAt?: string;
+  expiresAt?: string;
+  reason?: string;
+}
+
+export interface LicenseActivationResultDto {
+  success: boolean;
+  message: string;
+  status: LicenseStatusDto;
+}
+
+

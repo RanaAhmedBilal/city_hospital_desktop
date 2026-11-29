@@ -151,3 +151,31 @@ export enum AllergyType {
   OTHER = 'OTHER',
 }
 
+export const STANDARD_DIAGNOSTIC_CATEGORIES = [
+  'Biochemistry',
+  'Blood Bank / Transfusion',
+  'Cardiology',
+  'Clinical Pathology',
+  'Coagulation',
+  'CT Scan',
+  'Cytology',
+  'Endocrinology',
+  'General Diagnostics',
+  'Hematology',
+  'Histopathology',
+  'Immunology',
+  'Microbiology',
+  'Molecular Biology',
+  'MRI',
+  'Parasitology',
+  'Pathology',
+  'Radiology',
+  'Serology',
+  'Special Chemistry',
+  'Toxicology',
+  'Ultrasound',
+  'Urinalysis',
+  'Virology',
+] as const;
+
+

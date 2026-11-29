@@ -17,7 +17,8 @@
     "db:seed": "npm run build:electron && node dist-electron/main/database/seed/seed.js",
     "test:db": "node test-db-conn.js",
     "test": "vitest run --config vitest.config.ts",
-    "test:e2e": "npm run build:electron && node dist-electron/main/test/test-e2e.js"
+    "test:e2e": "npm run build:electron && node dist-electron/main/test/test-e2e.js",
+    "license:generate": "node scripts/generate-license.js"
   },
   "keywords": [
     "hospital",

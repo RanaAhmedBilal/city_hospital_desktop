@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuthStore } from '../../stores/authStore';
-import { Building2, Lock, User, KeyRound, AlertCircle, ArrowRight, Shield } from 'lucide-react';
+import { HospitalLogo } from '../../components/common/HospitalLogo';
+import { Lock, User, KeyRound, AlertCircle, ArrowRight, Shield } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
   const [username, setUsername] = useState('');
@@ -67,22 +68,18 @@ export const LoginPage: React.FC = () => {
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
           <div style={{
-            width: '56px',
-            height: '56px',
-            backgroundColor: 'var(--primary-700)',
-            borderRadius: 'var(--radius-md)',
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#fff',
-            boxShadow: '0 0 25px rgba(20, 184, 166, 0.4)',
             marginBottom: '0.75rem',
           }}>
-            <Building2 size={30} />
+            <HospitalLogo size={76} />
           </div>
-          <h2 style={{ fontSize: '1.4rem', color: '#f8fafc', fontWeight: 800 }}>City Hospital</h2>
-          <p style={{ fontSize: '0.825rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-            Hospital Management System • Secure Healthcare Gateway
+          <h2 style={{ fontSize: '1.35rem', color: '#f8fafc', fontWeight: 800, letterSpacing: '-0.02em' }}>
+            City General &amp; Maternity Hospital
+          </h2>
+          <p style={{ fontSize: '0.825rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+            Excellence in Health Care • Hospital Management System
           </p>
         </div>
 

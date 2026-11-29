@@ -124,6 +124,23 @@ export class LabService {
       },
     });
 
+    // Also synchronize Investigation for doctor prescription and master data
+    await prisma.investigation.upsert({
+      where: { code: cleanCode },
+      update: {
+        name: updatedItem.name,
+        category: updatedItem.category,
+        isActive: updatedItem.isActive,
+      },
+      create: {
+        code: cleanCode,
+        name: updatedItem.name,
+        category: updatedItem.category,
+        description: `Specimen: ${updatedItem.sampleType} | Tube: ${updatedItem.containerType} | TAT: ${updatedItem.tatHours}h`,
+        isActive: updatedItem.isActive,
+      },
+    });
+
     if (authUserId) {
       await AuditService.log({
         userId: authUserId,
@@ -149,6 +166,12 @@ export class LabService {
     const cleanCode = code.trim().toUpperCase();
 
     await prisma.labCatalogItem.update({
+      where: { code: cleanCode },
+      data: { isActive: false },
+    });
+
+    // Also deactivate the investigation
+    await prisma.investigation.updateMany({
       where: { code: cleanCode },
       data: { isActive: false },
     });

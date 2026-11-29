@@ -3,6 +3,7 @@ import { prisma } from '../database/prisma';
 import { AuditService } from './audit.service';
 import { HospitalSettingDto } from '../../shared/types';
 import { RoleType } from '../../shared/constants/roles';
+import { HOSPITAL_LOGO_DATA_URI } from '../../shared/constants/hospitalLogo';
 
 export class ConfigService {
   /**
@@ -17,23 +18,24 @@ export class ConfigService {
       setting = await prisma.hospitalSetting.create({
         data: {
           id: 'default_config',
-          hospitalName: 'City Hospital',
-          tagline: 'Center for Medical Excellence',
-          address: '123 Healthcare Boulevard, Medical District',
-          city: 'Metropolis',
-          phone: '+1 (555) 019-2834',
-          email: 'info@cityhospital.org',
+          hospitalName: 'City General & Maternity Hospital',
+          tagline: 'Excellence in Health Care',
+          address: 'Tehsil Wala Gala, Near Hamid Super Store, Nowshera Virkan',
+          city: 'Gujranwala',
+          phone: '+92 320 8474744',
+          email: 'contact@cityhospital.org',
           website: 'www.cityhospital.org',
-          taxNumber: 'TX-984210',
+          taxNumber: 'TX-984210-CH',
           currencySymbol: 'Rs.',
+          logoBase64: HOSPITAL_LOGO_DATA_URI,
         },
       });
     }
 
     return {
       id: setting.id,
-      hospitalName: setting.hospitalName,
-      tagline: setting.tagline,
+      hospitalName: setting.hospitalName || 'City General & Maternity Hospital',
+      tagline: setting.tagline || 'Excellence in Health Care',
       address: setting.address,
       city: setting.city,
       phone: setting.phone,
@@ -41,7 +43,7 @@ export class ConfigService {
       website: setting.website,
       taxNumber: setting.taxNumber,
       currencySymbol: setting.currencySymbol,
-      logoBase64: setting.logoBase64,
+      logoBase64: setting.logoBase64 || HOSPITAL_LOGO_DATA_URI,
       prescriptionDisclaimer: setting.prescriptionDisclaimer,
       invoiceDisclaimer: setting.invoiceDisclaimer,
     };
@@ -276,9 +278,25 @@ export class ConfigService {
 
   // Master Data Methods: Investigations
   static async getInvestigations(includeInactive = true) {
-    return await prisma.investigation.findMany({
-      where: includeInactive ? {} : { isActive: true },
-      orderBy: [{ category: 'asc' }, { name: 'asc' }],
+    const [invs, catalog] = await Promise.all([
+      prisma.investigation.findMany({
+        where: includeInactive ? {} : { isActive: true },
+        orderBy: [{ category: 'asc' }, { name: 'asc' }],
+      }),
+      prisma.labCatalogItem.findMany(),
+    ]);
+
+    const catalogMap = new Map(catalog.map((c) => [c.code.toUpperCase(), c]));
+
+    return invs.map((inv) => {
+      const catItem = catalogMap.get(inv.code.toUpperCase());
+      return {
+        ...inv,
+        defaultFee: catItem ? Number(catItem.defaultFee) : 0,
+        sampleType: catItem?.sampleType || 'Whole Blood / Serum',
+        containerType: catItem?.containerType || 'Purple EDTA / Red Gel',
+        tatHours: catItem?.tatHours || 4,
+      };
     });
   }
 
@@ -301,48 +319,97 @@ export class ConfigService {
   }
 
   static async saveInvestigation(data: any, authUserId: string) {
+    const cleanCode = data.code.trim().toUpperCase();
+    const cleanName = data.name.trim();
+    const cleanCategory = data.category.trim();
+    const cleanDesc = data.description?.trim() || null;
+    const isActive = data.isActive !== undefined ? Boolean(data.isActive) : true;
+    const defaultFee = data.defaultFee !== undefined ? Number(data.defaultFee) : 500;
+    const sampleType = data.sampleType?.trim() || 'Whole Blood / Serum';
+    const containerType = data.containerType?.trim() || 'Purple EDTA / Red Gel';
+    const tatHours = data.tatHours !== undefined ? Number(data.tatHours) : 4;
+
     let inv;
     if (data.id) {
       inv = await prisma.investigation.update({
         where: { id: data.id },
         data: {
-          code: data.code.trim().toUpperCase(),
-          name: data.name.trim(),
-          category: data.category.trim(),
-          description: data.description?.trim() || null,
-          isActive: data.isActive !== undefined ? data.isActive : true,
+          code: cleanCode,
+          name: cleanName,
+          category: cleanCategory,
+          description: cleanDesc,
+          isActive,
         },
       });
     } else {
       inv = await prisma.investigation.create({
         data: {
-          code: data.code.trim().toUpperCase(),
-          name: data.name.trim(),
-          category: data.category.trim(),
-          description: data.description?.trim() || null,
-          isActive: data.isActive !== undefined ? data.isActive : true,
+          code: cleanCode,
+          name: cleanName,
+          category: cleanCategory,
+          description: cleanDesc,
+          isActive,
         },
       });
     }
+
+    // Synchronize corresponding LabCatalogItem for billing and lab workflows
+    await prisma.labCatalogItem.upsert({
+      where: { code: cleanCode },
+      update: {
+        name: cleanName,
+        category: cleanCategory,
+        defaultFee,
+        sampleType,
+        containerType,
+        tatHours,
+        isActive,
+      },
+      create: {
+        code: cleanCode,
+        name: cleanName,
+        category: cleanCategory,
+        defaultFee,
+        sampleType,
+        containerType,
+        tatHours,
+        isActive,
+      },
+    });
 
     await AuditService.log({
       userId: authUserId,
       action: data.id ? 'UPDATE_INVESTIGATION' : 'CREATE_INVESTIGATION',
       entityType: 'Investigation',
       entityId: inv.id,
-      newValue: inv,
+      newValue: { ...inv, defaultFee, sampleType, containerType, tatHours },
     });
 
-    return inv;
+    return {
+      ...inv,
+      defaultFee,
+      sampleType,
+      containerType,
+      tatHours,
+    };
   }
 
   static async toggleInvestigationStatus(id: string, authUserId: string) {
     const inv = await prisma.investigation.findUnique({ where: { id } });
     if (!inv) throw new Error('Investigation not found');
+    const newStatus = !inv.isActive;
+
     const updated = await prisma.investigation.update({
       where: { id },
-      data: { isActive: !inv.isActive },
+      data: { isActive: newStatus },
     });
+
+    // Also toggle the corresponding lab catalog item
+    await prisma.labCatalogItem.updateMany({
+      where: { code: inv.code.toUpperCase() },
+      data: { isActive: newStatus },
+    });
+
     await AuditService.log({
       userId: authUserId,
       action: 'TOGGLE_INVESTIGATION_STATUS',

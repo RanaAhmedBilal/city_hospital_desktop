@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useActivePatientStore } from '../../stores/activePatientStore';
 import { invokeIpc } from '../../lib/ipc';
 import { InvoiceDto, VisitChargeDto } from '../../../shared/types';
+import { STANDARD_DIAGNOSTIC_CATEGORIES } from '../../../shared/constants/enums';
 import { Modal } from '../../components/common/Modal';
 import {
   FlaskConical,
@@ -136,7 +137,7 @@ export const LabOrdersPage: React.FC<LabOrdersPageProps> = ({
 
   const [catalog, setCatalog] = useState<LabCatalogItem[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedTests, setSelectedTests] = useState<SelectedTest[]>([]);
 
   // Catalog Master Data Management State
@@ -376,22 +377,13 @@ export const LabOrdersPage: React.FC<LabOrdersPageProps> = ({
 
   const allAvailableCategories = Array.from(
     new Set([
-      'Biochemistry',
-      'Hematology',
-      'Serology',
-      'Clinical Pathology',
-      'Radiology',
-      'Cardiology',
-      'Endocrinology',
-      'Microbiology',
-      'Histopathology',
-      'Ultrasound',
-      'Immunology',
-      'Toxicology',
+      ...STANDARD_DIAGNOSTIC_CATEGORIES,
       ...catalog.map((c) => c?.category).filter(Boolean),
       ...customCategories,
+      ...(testFormState.category ? [testFormState.category] : []),
+      ...(customTest.category ? [customTest.category] : []),
     ])
-  ).sort();
+  ).sort((a, b) => a.localeCompare(b));
 
   const handleSaveCategory = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1048,11 +1040,33 @@ export const LabOrdersPage: React.FC<LabOrdersPageProps> = ({
                       <input
                         type="text"
                         className="input"
-                        style={{ paddingLeft: '2.2rem' }}
+                        style={{ paddingLeft: '2.2rem', paddingRight: searchQuery ? '2rem' : '0.75rem' }}
                         placeholder="Search test name e.g. CBC, LFT, Lipid, Sugar, Urea..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                       />
+                      {searchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery('')}
+                          style={{
+                            position: 'absolute',
+                            right: '0.6rem',
+                            top: '50%',
+                            transform: 'translateY(-50%)',
+                            background: 'none',
+                            border: 'none',
+                            cursor: 'pointer',
+                            color: 'var(--text-muted)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                          title="Clear search"
+                        >
+                          <X size={14} />
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -2267,7 +2281,7 @@ export const LabOrdersPage: React.FC<LabOrdersPageProps> = ({
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
-                <label className="form-label" style={{ marginBottom: 0 }}>Category</label>
+                <label className="form-label" style={{ marginBottom: 0 }}>Category *</label>
                 <button
                   type="button"
                   onClick={() => setIsCategoryModalOpen(true)}
@@ -2276,19 +2290,26 @@ export const LabOrdersPage: React.FC<LabOrdersPageProps> = ({
                   + Add Category
                 </button>
               </div>
-              <input
-                type="text"
-                className="input"
-                list="category-suggestions"
+              <select
+                className="select"
+                required
                 value={testFormState.category}
-                onChange={(e) => setTestFormState({ ...testFormState, category: e.target.value })}
-                placeholder="e.g. Biochemistry"
-              />
-              <datalist id="category-suggestions">
+                onChange={(e) => {
+                  if (e.target.value === '__ADD_NEW__') {
+                    setIsCategoryModalOpen(true);
+                  } else {
+                    setTestFormState({ ...testFormState, category: e.target.value });
+                  }
+                }}
+              >
+                <option value="" disabled>-- Select Category --</option>
                 {allAvailableCategories.map((cat) => (
-                  <option key={cat} value={cat} />
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
                 ))}
-              </datalist>
+                <option value="__ADD_NEW__">+ Add New Category...</option>
+              </select>
             </div>
 
             <div>

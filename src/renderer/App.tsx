@@ -15,10 +15,15 @@ import { BillingPage } from './pages/billing/BillingPage';
 import { ReportsPage } from './pages/reports/ReportsPage';
 import { AdminMasterPage } from './pages/admin/AdminMasterPage';
 import { AuditTrailPage } from './pages/admin/AuditTrailPage';
+import { LicenseActivationPage } from './pages/auth/LicenseActivationPage';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { LicenseStatusDto } from '../shared/types';
 
 export const App: React.FC = () => {
   const { user, token, logout, setUser } = useAuthStore();
   const [isValidating, setIsValidating] = useState<boolean>(!!token);
+  const [licenseStatus, setLicenseStatus] = useState<LicenseStatusDto | null>(null);
+  const [isCheckingLicense, setIsCheckingLicense] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [selectedPatientProfileId, setSelectedPatientProfileId] = useState<string | null>(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
@@ -42,6 +47,32 @@ export const App: React.FC = () => {
     }
   };
 
+  // Check Hardware License Status on Startup
+  useEffect(() => {
+    invokeIpc<LicenseStatusDto>('license:get-status')
+      .then((res) => {
+        if (res.success && res.data) {
+          setLicenseStatus(res.data);
+        } else {
+          setLicenseStatus({
+            isLicensed: false,
+            machineId: '',
+            reason: res.error || 'Failed to query hardware license status.',
+          });
+        }
+      })
+      .catch((err) => {
+        setLicenseStatus({
+          isLicensed: false,
+          machineId: '',
+          reason: err?.message || 'Error communicating with license service.',
+        });
+      })
+      .finally(() => {
+        setIsCheckingLicense(false);
+      });
+  }, []);
+
   useEffect(() => {
     if (token) {
       invokeIpc('auth:get-current-user').then((res) => {
@@ -56,6 +87,36 @@ export const App: React.FC = () => {
       setIsValidating(false);
     }
   }, []);
+
+  if (isCheckingLicense) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: '#0a0f1d',
+          color: '#94a3b8',
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem' }}>
+          <div style={{ width: '36px', height: '36px', border: '3px solid rgba(56, 189, 248, 0.2)', borderTopColor: '#38bdf8', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
+          <div style={{ fontSize: '0.9rem', color: '#38bdf8', fontWeight: 600 }}>Verifying hardware terminal security...</div>
+        </div>
+      </div>
+    );
+  }
+
+  // If machine is not licensed or copy-pasted to another computer, block entry with LicenseActivationPage
+  if (!licenseStatus || !licenseStatus.isLicensed) {
+    return (
+      <LicenseActivationPage
+        licenseStatus={licenseStatus || { isLicensed: false, machineId: '', reason: 'Activation required.' }}
+        onActivated={(updated) => setLicenseStatus(updated)}
+      />
+    );
+  }
 
   if (isValidating) {
     return (
@@ -169,7 +230,16 @@ export const App: React.FC = () => {
           {/* Patient Safety Banner rendered globally across clinical workflows */}
           <PatientSafetyBanner />
 
-          {renderContent()}
+          <ErrorBoundary
+            fallbackTitle="Module Render Error"
+            fallbackMessage="An unexpected error occurred while rendering this clinical section. You can return to the Dashboard or retry without losing the application frame."
+            onReset={() => {
+              setSelectedPatientProfileId(null);
+              setActiveTab('dashboard');
+            }}
+          >
+            {renderContent()}
+          </ErrorBoundary>
         </main>
       </div>
     </div>

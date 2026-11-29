@@ -867,12 +867,12 @@ model AuditLog {
 
 model HospitalSetting {
   id                       String   @id @default("default_config")
-  hospitalName             String   @default("City Hospital")
-  tagline                  String?  @default("Center for Medical Excellence")
-  address                  String   @default("123 Healthcare Boulevard, Medical District")
-  city                     String   @default("Metropolis")
-  phone                    String   @default("+1 (555) 019-2834")
-  email                    String   @default("info@cityhospital.org")
+  hospitalName             String   @default("City General & Maternity Hospital")
+  tagline                  String?  @default("Excellence in Health Care")
+  address                  String   @default("Near Civil Hospital, Nowshera Virkan")
+  city                     String   @default("Gujranwala")
+  phone                    String   @default("+92 3006183122")
+  email                    String   @default("contact@cityhospital.org")
   website                  String?  @default("www.cityhospital.org")
   taxNumber                String?
   currencySymbol           String   @default("Rs.")

@@ -136,6 +136,7 @@ export class PrintService {
     });
 
     await printWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+    await new Promise((r) => setTimeout(r, 150));
 
     try {
       const data = await printWindow.webContents.printToPDF({

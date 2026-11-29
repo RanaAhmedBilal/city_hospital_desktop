@@ -1,7 +1,8 @@
 import React from 'react';
 import { useAuthStore } from '../../stores/authStore';
 import { useThemeStore } from '../../stores/themeStore';
-import { Building2, User, LogOut, Menu, Sun, Moon } from 'lucide-react';
+import { HospitalLogo } from '../common/HospitalLogo';
+import { User, LogOut, Menu, Sun, Moon } from 'lucide-react';
 
 interface NavbarProps {
   onToggleSidebar?: () => void;
@@ -43,26 +44,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar }) => {
             <Menu size={18} />
           </button>
         )}
-        <div style={{
-          width: '36px',
-          height: '36px',
-          borderRadius: 'var(--radius-sm)',
-          backgroundColor: 'var(--primary-700)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: '#ffffff',
-          boxShadow: '0 0 15px rgba(20, 184, 166, 0.4)',
-          flexShrink: 0,
-        }}>
-          <Building2 size={20} />
-        </div>
+        <HospitalLogo size={38} />
         <div>
           <div style={{ fontWeight: 800, fontSize: '1.05rem', color: 'var(--text-primary)', letterSpacing: '-0.02em', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span>CITY HOSPITAL</span>
+            <span>CITY GENERAL &amp; MATERNITY HOSPITAL</span>
             <span style={{ fontSize: '0.65rem', padding: '2px 6px', background: 'rgba(20, 184, 166, 0.2)', color: 'var(--primary-400)', borderRadius: '4px', border: '1px solid rgba(20, 184, 166, 0.3)' }}>HMS</span>
           </div>
-          <div className="brand-subtext" style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Hospital Management Information System</div>
+          <div className="brand-subtext" style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Excellence in Health Care • Hospital Management System</div>
         </div>
       </div>
 
@@ -87,12 +75,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar }) => {
           {theme === 'dark' ? (
             <>
               <Sun size={15} color="#fbbf24" />
-              <span>Light Mode</span>
+              {/* <span>Light Mode</span> */}
             </>
           ) : (
             <>
               <Moon size={15} color="#818cf8" />
-              <span>Dark Mode</span>
+              {/* <span>Dark Mode</span> */}
             </>
           )}
         </button>

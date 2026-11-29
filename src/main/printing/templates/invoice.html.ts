@@ -1,5 +1,6 @@
 import { HospitalSettingDto, InvoiceDto } from '../../../shared/types';
 import { InvoiceStatus } from '../../../shared/constants/enums';
+import { renderHospitalLogo } from '../utils/renderLogo';
 import { escapeHtml, escapeHtmlOrDash } from '../utils/escapeHtml';
 
 export function renderInvoiceHtml(params: {
@@ -170,24 +171,19 @@ export function renderInvoiceHtml(params: {
     .hospital-brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       margin-bottom: 4px;
     }
-    .hospital-logo {
-      width: 42px;
-      height: 42px;
-      background: #0f766e;
-      color: #ffffff;
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 22pt;
-      font-weight: 900;
+    .hospital-logo-svg, .hospital-logo-img {
+      width: 54px;
+      height: 54px;
+      object-fit: contain;
+      border-radius: 50%;
+      flex-shrink: 0;
     }
     .hospital-name {
       margin: 0;
-      color: #0f766e;
+      color: #2E3192;
       font-size: 19pt;
       font-weight: 800;
       letter-spacing: -0.4px;
@@ -512,10 +508,10 @@ export function renderInvoiceHtml(params: {
   <div class="header-container">
     <div class="header-left">
       <div class="hospital-brand">
-        <div class="hospital-logo">🏥</div>
+        ${renderHospitalLogo(hospital.logoBase64, 54)}
         <div>
-          <h1 class="hospital-name">${escapeHtml(hospital.hospitalName || 'CITY HOSPITAL')}</h1>
-          <div class="hospital-tagline">${escapeHtml(hospital.tagline || 'Center for Medical Excellence & Compassionate Care')}</div>
+          <h1 class="hospital-name">${escapeHtml(hospital.hospitalName || 'City General & Maternity Hospital')}</h1>
+          <div class="hospital-tagline">${escapeHtml(hospital.tagline || 'Excellence in Health Care')}</div>
         </div>
       </div>
       <div class="hospital-contact-details">

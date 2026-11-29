@@ -12,8 +12,10 @@ import { BackupService } from '../services/backup.service';
 import { AuditService } from '../services/audit.service';
 import { PrintService } from '../printing/print.service';
 import { LabService } from '../services/lab.service';
+import { LicenseService } from '../services/license.service';
 import { serializeForIpc } from './serializer';
 import * as schemas from '../../shared/validation/schemas';
+import { normalizeError, formatIpcErrorResponse, logMainError } from '../errors/mainErrorHandler';
 
 export function registerIpcHandlers() {
   /**
@@ -29,8 +31,8 @@ export function registerIpcHandlers() {
     }
   ) {
     ipcMain.handle(channel, async (_event, req: { token?: string; payload?: T }) => {
+      let user: any = undefined;
       try {
-        let user;
         if (options?.permission) {
           if (!req?.token) throw new Error('Authentication required.');
           user = AuthService.requirePermission(req.token, options.permission);
@@ -47,8 +49,9 @@ export function registerIpcHandlers() {
         if (options?.schema) {
           const result = options.schema.safeParse(req?.payload);
           if (!result.success) {
-            const errorMsg = result.error.errors.map((e: any) => e.message).join(', ');
-            return { success: false, error: errorMsg };
+            const normalized = normalizeError(result.error, `Validation [${channel}]`);
+            logMainError(`Validation [${channel}]`, result.error, { payload: req?.payload });
+            return formatIpcErrorResponse(normalized);
           }
           parsedPayload = result.data;
         }
@@ -56,10 +59,12 @@ export function registerIpcHandlers() {
         const data = await handler(parsedPayload as T, user);
         return { success: true, data: serializeForIpc(data) };
       } catch (err: any) {
-        if (!err.message?.includes('Authentication required') && !err.message?.includes('Forbidden')) {
-          console.error(`IPC [${channel}] Error:`, err);
-        }
-        return { success: false, error: err.message || 'An unexpected error occurred.' };
+        const normalized = normalizeError(err, `IPC [${channel}]`);
+        logMainError(`IPC [${channel}]`, err, {
+          user: user?.username || 'anonymous',
+          hasPayload: req?.payload !== undefined,
+        });
+        return formatIpcErrorResponse(normalized);
       }
     });
   }
@@ -68,6 +73,10 @@ export function registerIpcHandlers() {
   // 1. AUTHENTICATION
   // ----------------------------------------------------
   handle('auth:login', async (payload) => {
+    const status = await LicenseService.getLicenseStatus();
+    if (!status.isLicensed) {
+      throw new Error(`Software is not activated on this computer (${status.reason || 'Unauthorized Machine'}). Please enter a valid hardware license key.`);
+    }
     return await AuthService.login(payload.username, payload.password);
   }, { schema: schemas.LoginSchema, allowAnonymous: true });
 
@@ -374,4 +383,36 @@ export function registerIpcHandlers() {
   handle('backup:list', async () => {
     return await BackupService.listBackups();
   }, { permission: 'admin:backup_restore' });
+
+  // ----------------------------------------------------
+  // 11. CENTRALIZED SYSTEM ERROR REPORTING (RENDERER -> MAIN)
+  // ----------------------------------------------------
+  handle('system:report-error', async (payload, user) => {
+    logMainError('Renderer:ClientCrash', new Error(payload?.message || 'Client runtime error'), {
+      user: user?.username || 'anonymous',
+      stack: payload?.stack,
+      componentStack: payload?.componentStack,
+      source: payload?.source,
+      url: payload?.url,
+    });
+    return { recorded: true };
+  }, { allowAnonymous: true });
+
+  // ----------------------------------------------------
+  // 12. HARDWARE-LOCKED LICENSING & NODE-LOCKING
+  // ----------------------------------------------------
+  handle('license:get-status', async () => {
+    return await LicenseService.getLicenseStatus();
+  }, { allowAnonymous: true });
+
+  handle('license:activate', async (payload: { licenseKey: string }) => {
+    if (!payload?.licenseKey) {
+      throw new Error('License key is required.');
+    }
+    return await LicenseService.activateLicense(payload.licenseKey);
+  }, { allowAnonymous: true });
+
+  handle('license:deactivate', async () => {
+    return await LicenseService.deactivateLicense();
+  }, { permission: 'admin:roles_manage' });
 }

@@ -99,6 +99,18 @@ The application is structured into 9 core clinical and operational modules acces
 - **Strict Shell Security**: Whitelisted URL scheme and hostname parser (`isAllowedExternalUrl`) blocks untrusted external link navigation.
 - **Forensic Audit Trail (`/audit`)**: Tamper-evident activity logs capturing entity type, action performed, user ID, and timestamp.
 
+### 9. 🔐 Hardware-Locked Licensing & Anti-Piracy Protection
+- **Physical Node-Locking (Anti-Copy Protection)**: Prevents clients from copying the installed `.exe` directory to unauthorized computers.
+- **Multi-Factor Hardware Fingerprinting (`hwid.service.ts`)**: Scans Motherboard UUID, CPU Processor ID, Primary Disk Drive Serial, and Windows MachineGuid to compute a deterministic Machine ID (`CHMS-XXXX-XXXX-XXXX-XXXX`).
+- **Cryptographic Offline Verification (`license.service.ts`)**: Validates HMAC-SHA256 digital signatures without requiring internet access.
+- **Startup Guardrails & Lockout Interface (`LicenseActivationPage.tsx`)**: Unlicensed, tampered, or copied installations immediately lock down the app, presenting the Machine ID with a 1-click copy button, contact helpline, and activation input.
+- **Developer License Generator CLI (`scripts/generate-license.js`)**: Authors can issue signed `CHLIC-...` lifetime or dated activation keys in seconds via `npm run license:generate`.
+
+### 10. 🚨 Centralized Error Handling & Fault-Tolerant Resilience
+- **Standardized Error Taxonomy (`src/shared/errors/`)**: Dedicated typed exceptions (`ValidationError`, `AuthenticationError`, `ForbiddenError`, `NotFoundError`, `ConflictError`, `BusinessRuleError`, `DatabaseError`, `InternalServerError`).
+- **Global IPC Interceptor**: Catches unhandled service exceptions and formats them into standardized JSON envelopes (`{ success: false, error: "...", code: "..." }`).
+- **Graceful UI Recovery (`ErrorBoundary.tsx` & `ToastContainer.tsx`)**: Prevents white-screen crashes, providing toast alerts and contextual error details.
+
 ---
 
 ## 🛠️ Technology Stack
@@ -126,12 +138,14 @@ city_hospital/
 │   └── schema.prisma             # Relational schema (20+ models)
 ├── scripts/
 │   ├── copy-prisma-client.js     # Post-build script copying Prisma runtime to dist-electron
-│   └── create-icon.js            # Script generating Windows multi-size ICO binary
+│   ├── create-icon.js            # Script generating Windows multi-size ICO binary
+│   └── generate-license.js       # Developer CLI for issuing cryptographically signed license keys
 ├── src/
 │   ├── main/                     # Electron Main Process (Node.js)
 │   │   ├── database/             # Prisma client wrapper & database seeders
-│   │   ├── ipc/                  # IPC router handlers (Auth, Patients, Visits, Vitals, Billing, Admin)
-│   │   ├── printing/             # HTML print templates (invoice, prescription, vitals-sheet)
+│   │   ├── errors/               # Centralized backend error handlers & AppError classes
+│   │   ├── ipc/                  # IPC router handlers (Auth, Patients, Visits, Vitals, Billing, License, Admin)
+│   │   ├── printing/             # HTML print templates (invoice, prescription, vitals-sheet) & renderLogo
 │   │   ├── services/             # Core business logic services
 │   │   │   ├── audit.service.ts
 │   │   │   ├── auth.service.ts
@@ -139,7 +153,9 @@ city_hospital/
 │   │   │   ├── billing.service.ts
 │   │   │   ├── config.service.ts
 │   │   │   ├── consultation.service.ts
+│   │   │   ├── hwid.service.ts          # Physical machine hardware ID extractor
 │   │   │   ├── lab.service.ts
+│   │   │   ├── license.service.ts       # HMAC-SHA256 offline licensing engine
 │   │   │   ├── numbering.service.ts
 │   │   │   ├── patient.service.ts
 │   │   │   ├── prescription.service.ts
@@ -151,14 +167,14 @@ city_hospital/
 │   ├── preload/
 │   │   └── index.ts              # Secure contextBridge IPC exposure
 │   ├── renderer/                 # React 19 Frontend
-│   │   ├── components/           # Common Modals, Layouts, Safety Banner, Print Previews
-│   │   ├── lib/                  # Type-safe IPC invoke helper
-│   │   ├── pages/                # Application views (Dashboard, Patients, Queue, Vitals, Billing, etc.)
-│   │   ├── stores/               # Zustand stores (authStore, activePatientStore)
+│   │   ├── components/           # Common Modals, Layouts, Safety Banner, Print Previews, ErrorBoundary, Toast
+│   │   ├── lib/                  # Type-safe IPC invoke helper & global error handlers
+│   │   ├── pages/                # Application views (Dashboard, Patients, Queue, Vitals, Billing, LicenseActivation, etc.)
+│   │   ├── stores/               # Zustand stores (authStore, activePatientStore, toastStore)
 │   │   ├── styles/               # CSS custom properties & global styles
-│   │   ├── App.tsx               # Primary layout & tab router
+│   │   ├── App.tsx               # Primary layout, license check, & tab router
 │   │   └── main.tsx              # React DOM entry point
-│   └── shared/                   # Shared TypeScript interfaces, IPC channels, and enums
+│   └── shared/                   # Shared TypeScript interfaces, IPC channels, constants, and custom errors
 ├── electron-builder.yml          # Electron packaging & NSIS installer configuration
 ├── package.json                  # Scripts & project metadata
 ├── vitest.config.ts              # Vitest unit test configuration
@@ -195,6 +211,7 @@ city_hospital/
    ```env
    DATABASE_URL="postgresql://postgres:root@localhost:5432/city_hospital_db?schema=public"
    NODE_ENV="development"
+   LICENSE_SECRET_KEY="CHMS_SYS_SECRET_KEY_984210_CITY_HOSPITAL_NODE_LOCK_SIGNATURE_2026"
    ```
 
 4. **Initialize Database Schema & Seed Data:**
@@ -252,6 +269,45 @@ npm run dist:win
 
 ---
 
+## 🔐 Hardware-Locked License Generation (Developer Guide)
+
+To prevent clients from unauthorized copy-pasting of the installed application to other computers, City Hospital HMS enforces **hardware-locked node licensing**.
+
+### 1. How It Works
+- On startup, the application reads the client machine's physical hardware:
+  - Motherboard UUID
+  - CPU Processor ID
+  - Primary Disk Drive Serial
+  - Windows MachineGuid
+- A unique Machine ID is generated (format: `CHMS-XXXX-XXXX-XXXX-XXXX`).
+- If unlicensed or if copied to another machine, the app locks down and displays the **License Activation Screen**.
+
+### 2. Issuing a License Key for a Client Machine
+
+Run the developer license key generator CLI from your development machine:
+
+```bash
+# Interactive mode (prompts for Machine ID and Client Name):
+npm run license:generate
+
+# Or pass parameters directly via CLI flags:
+node scripts/generate-license.js --machineId "CHMS-A1B2-C3D4-E5F6-7890" --client "City General & Maternity Hospital"
+```
+
+#### Optional Flags:
+- `--machineId`, `-m`: Client's physical Machine ID (Required)
+- `--client`, `-c`: Hospital / Client Name (Default: `City General & Maternity Hospital`)
+- `--tier`, `-t`: Tier level (`ENTERPRISE`, `STANDARD`, etc.)
+- `--expiry`, `-e`: Expiration date (`LIFETIME` or ISO format `YYYY-MM-DD`, e.g., `2027-12-31`)
+
+### 3. Client Activation
+- Send the generated `CHLIC-...` activation key to the client.
+- The client pastes the key into the activation screen and clicks **"Activate System"**.
+- Verification is **100% offline** via HMAC-SHA256 cryptographic signatures.
+- Once activated, the license is saved to the local `userData` folder and is verified instantly in under 10ms on every subsequent app launch.
+
+---
+
 ## 📋 NPM Script Reference
 
 | Command | Action |
@@ -261,6 +317,8 @@ npm run dist:win
 | `npm run test:e2e` | Runs full 11-step End-to-End acceptance integration test |
 | `npm run build` | Compiles React renderer (`vite build`) and Electron main (`tsc`) |
 | `npm run dist:win` | Performs clean production build and creates Windows installer |
+| `npm run license:generate`| Interactive developer CLI to issue signed hardware-locked license keys |
+| `npm run icon:generate` | Re-generates high-resolution multi-size Windows icon binaries (`build/icon.ico`, `build/icon.png`) |
 | `npm run prisma:generate` | Compiles type-safe Prisma client to `src/main/database/client` |
 | `npm run prisma:push` | Synchronizes database tables directly with `prisma/schema.prisma` |
 | `npm run db:seed` | Populates database with default hospital setup, users, and catalog data |

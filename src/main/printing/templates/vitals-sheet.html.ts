@@ -1,5 +1,6 @@
 import { HospitalSettingDto, PatientDto, VisitDto, VisitVitalsDto } from '../../../shared/types';
 import { BloodGroupLabels, VisitTypeLabels } from '../../../shared/constants/enums';
+import { renderHospitalLogo } from '../utils/renderLogo';
 import { escapeHtml, escapeHtmlOrDash } from '../utils/escapeHtml';
 
 export function renderVitalsSheetHtml(params: {
@@ -113,17 +114,20 @@ export function renderVitalsSheetHtml(params: {
     .hospital-brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       margin-bottom: 4px;
     }
-    .hospital-logo {
-      font-size: 26pt;
-      line-height: 1;
+    .hospital-logo-svg, .hospital-logo-img {
+      width: 52px;
+      height: 52px;
+      object-fit: contain;
+      border-radius: 50%;
+      flex-shrink: 0;
     }
     .hospital-name {
       font-size: 17pt;
       font-weight: 800;
-      color: #0f766e;
+      color: #2E3192;
       margin: 0;
       letter-spacing: -0.3px;
     }
@@ -341,10 +345,10 @@ export function renderVitalsSheetHtml(params: {
   <div class="header-container">
     <div class="header-left">
       <div class="hospital-brand">
-        <div class="hospital-logo">🏥</div>
+        ${renderHospitalLogo(hospital.logoBase64, 52)}
         <div>
-          <h1 class="hospital-name">${escapeHtml(hospital.hospitalName || 'CITY HOSPITAL')}</h1>
-          <div class="hospital-tagline">${escapeHtml(hospital.tagline || 'Center for Medical Excellence & Compassionate Care')}</div>
+          <h1 class="hospital-name">${escapeHtml(hospital.hospitalName || 'City General & Maternity Hospital')}</h1>
+          <div class="hospital-tagline">${escapeHtml(hospital.tagline || 'Excellence in Health Care')}</div>
         </div>
       </div>
       <div class="hospital-contact-details">

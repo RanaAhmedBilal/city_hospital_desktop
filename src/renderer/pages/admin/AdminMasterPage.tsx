@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { invokeIpc } from '../../lib/ipc';
 import { Modal } from '../../components/common/Modal';
+import { HospitalLogo } from '../../components/common/HospitalLogo';
 import { RoleType } from '../../../shared/constants/roles';
-import { ServiceCategory } from '../../../shared/constants/enums';
+import { ServiceCategory, STANDARD_DIAGNOSTIC_CATEGORIES } from '../../../shared/constants/enums';
+
 import {
   Settings,
   Building,
@@ -91,9 +93,39 @@ export const AdminMasterPage: React.FC = () => {
     code: '',
     name: '',
     category: 'Hematology',
+    defaultFee: 500,
+    sampleType: 'Whole Blood / Serum',
+    containerType: 'Purple EDTA / Red Gel',
+    tatHours: 4,
     description: '',
     isActive: true,
   });
+
+  const [customInvestigationCategories, setCustomInvestigationCategories] = useState<string[]>([]);
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [newCategoryInput, setNewCategoryInput] = useState('');
+
+  const allInvestigationCategories = Array.from(
+    new Set([
+      ...STANDARD_DIAGNOSTIC_CATEGORIES,
+      ...customInvestigationCategories,
+      ...investigations.map((inv) => inv?.category).filter(Boolean),
+      ...(investigationForm.category ? [investigationForm.category] : []),
+    ])
+  ).sort((a, b) => a.localeCompare(b));
+
+  const handleSaveCategory = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cat = newCategoryInput.trim();
+    if (!cat) return;
+    if (!customInvestigationCategories.includes(cat)) {
+      setCustomInvestigationCategories((prev) => [...prev, cat]);
+    }
+    setInvestigationForm((prev) => ({ ...prev, category: cat }));
+    setNewCategoryInput('');
+    setIsCategoryModalOpen(false);
+  };
+
 
   // Service Form State
   const [serviceForm, setServiceForm] = useState({
@@ -463,7 +495,11 @@ export const AdminMasterPage: React.FC = () => {
       id: '',
       code: '',
       name: '',
-      category: 'Hematology',
+      category: allInvestigationCategories[0] || 'Hematology',
+      defaultFee: 500,
+      sampleType: 'Whole Blood / Serum',
+      containerType: 'Purple EDTA / Red Gel',
+      tatHours: 4,
       description: '',
       isActive: true,
     });
@@ -478,6 +514,10 @@ export const AdminMasterPage: React.FC = () => {
       code: inv.code,
       name: inv.name,
       category: inv.category || 'Hematology',
+      defaultFee: inv.defaultFee !== undefined ? Number(inv.defaultFee) : 500,
+      sampleType: inv.sampleType || 'Whole Blood / Serum',
+      containerType: inv.containerType || 'Purple EDTA / Red Gel',
+      tatHours: inv.tatHours !== undefined ? Number(inv.tatHours) : 4,
       description: inv.description || '',
       isActive: inv.isActive !== undefined ? inv.isActive : true,
     });
@@ -496,6 +536,10 @@ export const AdminMasterPage: React.FC = () => {
         code: investigationForm.code.trim().toUpperCase(),
         name: investigationForm.name.trim(),
         category: investigationForm.category.trim(),
+        defaultFee: Number(investigationForm.defaultFee) || 0,
+        sampleType: investigationForm.sampleType?.trim() || 'Whole Blood / Serum',
+        containerType: investigationForm.containerType?.trim() || 'Purple EDTA / Red Gel',
+        tatHours: Number(investigationForm.tatHours) || 4,
         description: investigationForm.description?.trim() || null,
         isActive: investigationForm.isActive,
       };
@@ -1047,12 +1091,22 @@ export const AdminMasterPage: React.FC = () => {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
             <div>
               <h3 style={{ fontSize: '1.1rem' }}>Diagnostic Investigations & Pathology Tests ({investigations.length})</h3>
-              <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Manage diagnostic lab tests, pathology orders, and imaging investigations catalog</p>
+              <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Manage diagnostic lab tests, pathology orders, fees, specimen tubes, and imaging catalog</p>
             </div>
-            <button onClick={handleOpenAddInvestigation} className="btn btn-primary btn-sm">
-              <Plus size={15} />
-              <span>Add New Investigation</span>
-            </button>
+            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+              <button
+                type="button"
+                onClick={() => setIsCategoryModalOpen(true)}
+                className="btn btn-secondary btn-sm"
+              >
+                <Plus size={14} />
+                <span>Add Category</span>
+              </button>
+              <button onClick={handleOpenAddInvestigation} className="btn btn-primary btn-sm">
+                <Plus size={15} />
+                <span>Add New Investigation</span>
+              </button>
+            </div>
           </div>
 
           {/* Search & Category Filter Bar */}
@@ -1063,7 +1117,7 @@ export const AdminMasterPage: React.FC = () => {
                 type="text"
                 className="input"
                 style={{ paddingLeft: '2rem' }}
-                placeholder="Search investigation by code or name..."
+                placeholder="Search investigation by code, test name, or specimen..."
                 value={investigationSearch}
                 onChange={(e) => setInvestigationSearch(e.target.value)}
               />
@@ -1075,16 +1129,9 @@ export const AdminMasterPage: React.FC = () => {
               onChange={(e) => setInvestigationCategoryFilter(e.target.value)}
             >
               <option value="ALL">All Diagnostic Categories</option>
-              <option value="Hematology">Hematology</option>
-              <option value="Biochemistry">Biochemistry</option>
-              <option value="Microbiology">Microbiology</option>
-              <option value="Pathology">Pathology</option>
-              <option value="Radiology">Radiology / X-Ray</option>
-              <option value="Ultrasound">Ultrasound</option>
-              <option value="CT Scan">CT Scan</option>
-              <option value="MRI">MRI</option>
-              <option value="Cardiology">Cardiology / ECG</option>
-              <option value="General">General Diagnostics</option>
+              {allInvestigationCategories.map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
             </select>
           </div>
 
@@ -1092,12 +1139,15 @@ export const AdminMasterPage: React.FC = () => {
             <table className="table">
               <thead>
                 <tr>
-                  <th style={{ width: '130px' }}>Test Code</th>
+                  <th style={{ width: '110px' }}>Test Code</th>
                   <th>Investigation / Test Name</th>
                   <th>Category</th>
+                  <th style={{ textAlign: 'right', width: '120px' }}>Price (Fee)</th>
+                  <th>Specimen / Tube</th>
+                  <th style={{ width: '90px', textAlign: 'center' }}>TAT</th>
                   <th>Clinical Description</th>
-                  <th style={{ textAlign: 'center' }}>Status</th>
-                  <th style={{ textAlign: 'right' }}>Actions</th>
+                  <th style={{ textAlign: 'center', width: '85px' }}>Status</th>
+                  <th style={{ textAlign: 'right', width: '160px' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -1106,7 +1156,8 @@ export const AdminMasterPage: React.FC = () => {
                     const matchQ =
                       !investigationSearch ||
                       inv.name?.toLowerCase().includes(investigationSearch.toLowerCase()) ||
-                      inv.code?.toLowerCase().includes(investigationSearch.toLowerCase());
+                      inv.code?.toLowerCase().includes(investigationSearch.toLowerCase()) ||
+                      inv.sampleType?.toLowerCase().includes(investigationSearch.toLowerCase());
                     const matchCat =
                       investigationCategoryFilter === 'ALL' ||
                       inv.category?.toLowerCase() === investigationCategoryFilter.toLowerCase();
@@ -1125,7 +1176,17 @@ export const AdminMasterPage: React.FC = () => {
                       <td>
                         <span className="badge badge-blue">{inv.category}</span>
                       </td>
+                      <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--accent-emerald, #10b981)' }}>
+                        Rs. {Number(inv.defaultFee || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      </td>
                       <td style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                        <div>{inv.sampleType || 'Whole Blood / Serum'}</div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{inv.containerType || 'Purple EDTA / Red Gel'}</div>
+                      </td>
+                      <td style={{ textAlign: 'center', fontSize: '0.8rem' }}>
+                        <span className="badge badge-slate">{inv.tatHours || 4}h</span>
+                      </td>
+                      <td style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', maxWidth: '200px' }}>
                         {inv.description || '—'}
                       </td>
                       <td style={{ textAlign: 'center' }}>
@@ -1383,13 +1444,16 @@ export const AdminMasterPage: React.FC = () => {
       {activeAdminTab === 'settings' && (
         <form onSubmit={handleSaveHospitalSetting} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '0.75rem', flexWrap: 'wrap', gap: '0.75rem' }}>
-            <div>
-              <h3 style={{ fontSize: '1.1rem', color: 'var(--primary-400)' }}>
-                Hospital Identity & Printing Configuration
-              </h3>
-              <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                These details are dynamically populated across all Billing Slips, OPD Triage Sheets, Invoices, and Official Headers.
-              </p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+              <HospitalLogo size={48} />
+              <div>
+                <h3 style={{ fontSize: '1.1rem', color: 'var(--primary-400)' }}>
+                  Hospital Identity &amp; Printing Configuration
+                </h3>
+                <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                  These details and official emblem are dynamically populated across all Billing Slips, OPD Triage Sheets, Invoices, and Official Headers.
+                </p>
+              </div>
             </div>
 
             <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
@@ -1406,7 +1470,7 @@ export const AdminMasterPage: React.FC = () => {
               <input
                 type="text"
                 className="input"
-                placeholder="e.g. City Hospital"
+                placeholder="e.g. City General & Maternity Hospital"
                 value={settingForm.hospitalName}
                 onChange={(e) => setSettingForm({ ...settingForm, hospitalName: e.target.value })}
                 required
@@ -1418,7 +1482,7 @@ export const AdminMasterPage: React.FC = () => {
               <input
                 type="text"
                 className="input"
-                placeholder="e.g. Center for Medical Excellence & Compassionate Care"
+                placeholder="e.g. Excellence in Health Care"
                 value={settingForm.tagline}
                 onChange={(e) => setSettingForm({ ...settingForm, tagline: e.target.value })}
               />
@@ -1935,7 +1999,7 @@ export const AdminMasterPage: React.FC = () => {
         isOpen={isModalOpen && modalType === 'investigation'}
         onClose={() => setIsModalOpen(false)}
         title={investigationForm.id ? `Edit Investigation: ${investigationForm.name}` : 'Add Diagnostic Investigation'}
-        maxWidth="520px"
+        maxWidth="620px"
       >
         <form onSubmit={handleSaveInvestigation} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {formError && (
@@ -1986,27 +2050,96 @@ export const AdminMasterPage: React.FC = () => {
             </div>
           </div>
 
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                <label className="form-label" style={{ marginBottom: 0 }}>
+                  Category <span style={{ color: 'var(--accent-rose)' }}>*</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setIsCategoryModalOpen(true)}
+                  style={{
+                    fontSize: '0.74rem',
+                    color: 'var(--primary-400)',
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontWeight: 700,
+                  }}
+                >
+                  + Add Category
+                </button>
+              </div>
+              <select
+                className="select"
+                value={investigationForm.category}
+                onChange={(e) => {
+                  if (e.target.value === '__ADD_NEW__') {
+                    setIsCategoryModalOpen(true);
+                  } else {
+                    setInvestigationForm({ ...investigationForm, category: e.target.value });
+                  }
+                }}
+                required
+              >
+                <option value="" disabled>-- Select Category --</option>
+                {allInvestigationCategories.map((cat) => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+                <option value="__ADD_NEW__">+ Add New Category...</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="form-label">
+                Default Fee (Rs.) <span style={{ color: 'var(--accent-rose)' }}>*</span>
+              </label>
+              <input
+                type="number"
+                className="input"
+                min={0}
+                placeholder="500"
+                value={investigationForm.defaultFee}
+                onChange={(e) => setInvestigationForm({ ...investigationForm, defaultFee: Number(e.target.value) })}
+                required
+              />
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+            <div>
+              <label className="form-label">Sample / Specimen Type</label>
+              <input
+                type="text"
+                className="input"
+                placeholder="e.g. Whole Blood / Serum"
+                value={investigationForm.sampleType}
+                onChange={(e) => setInvestigationForm({ ...investigationForm, sampleType: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="form-label">Container / Tube Type</label>
+              <input
+                type="text"
+                className="input"
+                placeholder="e.g. Purple EDTA / Red Gel"
+                value={investigationForm.containerType}
+                onChange={(e) => setInvestigationForm({ ...investigationForm, containerType: e.target.value })}
+              />
+            </div>
+          </div>
+
           <div>
-            <label className="form-label">
-              Diagnostic Category <span style={{ color: 'var(--accent-rose)' }}>*</span>
-            </label>
-            <select
-              className="select"
-              value={investigationForm.category}
-              onChange={(e) => setInvestigationForm({ ...investigationForm, category: e.target.value })}
-              required
-            >
-              <option value="Hematology">Hematology</option>
-              <option value="Biochemistry">Biochemistry</option>
-              <option value="Microbiology">Microbiology</option>
-              <option value="Pathology">Pathology</option>
-              <option value="Radiology">Radiology / X-Ray</option>
-              <option value="Ultrasound">Ultrasound</option>
-              <option value="CT Scan">CT Scan</option>
-              <option value="MRI">MRI</option>
-              <option value="Cardiology">Cardiology / ECG</option>
-              <option value="General">General Diagnostics</option>
-            </select>
+            <label className="form-label">Turnaround Time (TAT in Hours)</label>
+            <input
+              type="number"
+              className="input"
+              min={1}
+              placeholder="4"
+              value={investigationForm.tatHours}
+              onChange={(e) => setInvestigationForm({ ...investigationForm, tatHours: Number(e.target.value) })}
+            />
           </div>
 
           <div>
@@ -2521,6 +2654,72 @@ export const AdminMasterPage: React.FC = () => {
             </button>
             <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
               {isSubmitting ? 'Saving User...' : userForm.id ? 'Save User Changes' : 'Create Account'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* ---------------------------------------------------- */}
+      {/* ADD NEW DIAGNOSTIC CATEGORY MODAL */}
+      {/* ---------------------------------------------------- */}
+      <Modal
+        isOpen={isCategoryModalOpen}
+        onClose={() => setIsCategoryModalOpen(false)}
+        title="Add New Diagnostic Test Category"
+        maxWidth="500px"
+      >
+        <form onSubmit={handleSaveCategory} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div>
+            <label className="form-label">New Category Name *</label>
+            <input
+              type="text"
+              className="input"
+              required
+              autoFocus
+              value={newCategoryInput}
+              onChange={(e) => setNewCategoryInput(e.target.value)}
+              placeholder="e.g. Endocrinology, Molecular Biology, Histopathology..."
+            />
+          </div>
+
+          <div>
+            <label className="form-label">Available Categories ({allInvestigationCategories.length})</label>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '0.4rem',
+                maxHeight: '140px',
+                overflowY: 'auto',
+                padding: '0.65rem',
+                background: 'var(--bg-surface-elevated)',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              {allInvestigationCategories.map((cat) => (
+                <span key={cat} className="badge badge-emerald" style={{ fontSize: '0.74rem' }}>
+                  {cat}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}>
+            <button
+              type="button"
+              onClick={() => setIsCategoryModalOpen(false)}
+              className="btn btn-secondary btn-sm"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="btn btn-primary btn-sm"
+              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+            >
+              <Plus size={14} />
+              <span>Save & Register Category</span>
             </button>
           </div>
         </form>

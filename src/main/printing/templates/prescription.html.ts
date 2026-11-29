@@ -1,5 +1,6 @@
 import { HospitalSettingDto, PatientDto, PrescriptionDto, VisitVitalsDto } from '../../../shared/types';
 import { BloodGroupLabels, FoodRelationLabels } from '../../../shared/constants/enums';
+import { renderHospitalLogo } from '../utils/renderLogo';
 import { escapeHtml, escapeHtmlOrDash } from '../utils/escapeHtml';
 
 export function renderPrescriptionHtml(params: {
@@ -106,7 +107,7 @@ export function renderPrescriptionHtml(params: {
     .hospital-info h1 {
       font-size: 20pt;
       font-weight: 700;
-      color: #0369a1;
+      color: #2E3192;
       margin: 0 0 2px 0;
       letter-spacing: -0.5px;
     }
@@ -277,11 +278,14 @@ export function renderPrescriptionHtml(params: {
 <body>
   <!-- Header -->
   <div class="header-container">
-    <div class="hospital-info">
-      <h1>${escapeHtml(hospital.hospitalName)}</h1>
-      <div class="tagline">${escapeHtml(hospital.tagline || '')}</div>
-      <div class="meta">${escapeHtml(hospital.address)}, ${escapeHtml(hospital.city)} | Ph: ${escapeHtml(hospital.phone)}</div>
-      <div class="meta">Email: ${escapeHtml(hospital.email)} | Web: ${escapeHtml(hospital.website || '')}</div>
+    <div style="display: flex; align-items: center; gap: 14px;">
+      ${renderHospitalLogo(hospital.logoBase64, 54)}
+      <div class="hospital-info">
+        <h1>${escapeHtml(hospital.hospitalName || 'City General & Maternity Hospital')}</h1>
+        <div class="tagline">${escapeHtml(hospital.tagline || 'Excellence in Health Care')}</div>
+        <div class="meta">${escapeHtml(hospital.address)}, ${escapeHtml(hospital.city)} | Ph: ${escapeHtml(hospital.phone)}</div>
+        <div class="meta">Email: ${escapeHtml(hospital.email)} | Web: ${escapeHtml(hospital.website || '')}</div>
+      </div>
     </div>
     <div class="doctor-info">
       <div class="doctor-name">${escapeHtml(prescription.doctorName || '')}</div>
